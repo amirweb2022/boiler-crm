@@ -1,8 +1,8 @@
 {
 "app":"boiler",
 "port":3000,
-"build":{
-"location":"iran"
+"build": {
+   "location": "germany"
 },
 "disks":[]
 }
