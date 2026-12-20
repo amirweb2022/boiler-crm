@@ -16,14 +16,25 @@ import {
 } from "../../../../../lib/validation";
 import { toShamsiDisplay } from "../../../../../lib/date/shamsi";
 
+type RouteContext = {
+  params: Promise<{ testRecordId: string }>;
+};
+
 export async function POST(
   request: Request,
-  { params }: { params: { testRecordId: string } },
+  { params }: RouteContext,
 ) {
   try {
+    const { testRecordId: paramTestRecordId } = await params;
+
     const admin = await requireRole("admin");
-    const testRecordId = parseOrThrow(uuidSchema, params.testRecordId);
+    const testRecordId = parseOrThrow(
+      uuidSchema,
+      paramTestRecordId,
+    );
+
     const now = new Date();
+
     if (!isReminderSendTime(now)) {
       return NextResponse.json(
         {
@@ -35,10 +46,15 @@ export async function POST(
     }
 
     const { rows } = await query(
-      `SELECT tr.id,tr.test_date,tr.status,c.id AS company_id,c.name,c.phone,c.status AS company_status FROM test_records tr JOIN companies c ON c.id=tr.company_id WHERE tr.id=$1`,
+      `SELECT tr.id,tr.test_date,tr.status,c.id AS company_id,c.name,c.phone,c.status AS company_status
+       FROM test_records tr
+       JOIN companies c ON c.id=tr.company_id
+       WHERE tr.id=$1`,
       [testRecordId],
     );
+
     const record = rows[0];
+
     if (!record || record.status !== "pending") {
       return NextResponse.json(
         { error: "این شرکت در چرخه آزمون جاری واجد شرایط یادآوری نیست" },
@@ -52,9 +68,15 @@ export async function POST(
       phone: record.phone,
       status: record.company_status,
     };
+
     const { date } = getTehranClock(now);
     const remainingDays = calendarDaysUntil(record.test_date, date);
-    if (company.status !== "active" || remainingDays < 1 || remainingDays > 2) {
+
+    if (
+      company.status !== "active" ||
+      remainingDays < 1 ||
+      remainingDays > 2
+    ) {
       return NextResponse.json(
         { error: "این شرکت در حال حاضر به پیامک یادآوری نیاز ندارد" },
         { status: 409 },
@@ -62,9 +84,15 @@ export async function POST(
     }
 
     const { rows: claimRows } = await query(
-      `INSERT INTO reminder_claims(test_record_id,test_date,status) VALUES($1,$2,'sending') ON CONFLICT(test_record_id,test_date) DO UPDATE SET status='sending',claimed_at=now() WHERE reminder_claims.status='failed' RETURNING test_record_id`,
+      `INSERT INTO reminder_claims(test_record_id,test_date,status)
+       VALUES($1,$2,'sending')
+       ON CONFLICT(test_record_id,test_date)
+       DO UPDATE SET status='sending',claimed_at=now()
+       WHERE reminder_claims.status='failed'
+       RETURNING test_record_id`,
       [record.id, record.test_date],
     );
+
     if (!claimRows.length) {
       return NextResponse.json(
         { error: "یادآوری این چرخه قبلاً ارسال شده یا در حال ارسال است" },
@@ -78,9 +106,18 @@ https://rubika.ir/akhgar_industrial_group
 آیدی روبیکا : @AkhgarSanat_Pooya
 تماس بگیرید.
 اخگر صنعت پویا`;
-    let result: { success: boolean; providerRef?: string; error?: string };
+
+    let result: {
+      success: boolean;
+      providerRef?: string;
+      error?: string;
+    };
+
     try {
-      result = await getSmsProvider().send({ phone: company.phone, message });
+      result = await getSmsProvider().send({
+        phone: company.phone,
+        message,
+      });
     } catch (error: any) {
       result = {
         success: false,
@@ -90,8 +127,14 @@ https://rubika.ir/akhgar_industrial_group
 
     try {
       await query(
-        `UPDATE reminder_claims SET status=$3 WHERE test_record_id=$1 AND test_date=$2`,
-        [record.id, record.test_date, result.success ? "sent" : "failed"],
+        `UPDATE reminder_claims
+         SET status=$3
+         WHERE test_record_id=$1 AND test_date=$2`,
+        [
+          record.id,
+          record.test_date,
+          result.success ? "sent" : "failed",
+        ],
       );
     } catch (error) {
       console.error("Failed to update SMS reminder claim", error);
@@ -99,7 +142,10 @@ https://rubika.ir/akhgar_industrial_group
 
     try {
       await query(
-        `INSERT INTO notifications(company_id,test_record_id,phone,message,type,status,provider_ref,sent_at) VALUES($1,$2,$3,$4,'reminder',$5,$6,$7)`,
+        `INSERT INTO notifications(
+          company_id,test_record_id,phone,message,type,status,provider_ref,sent_at
+        )
+        VALUES($1,$2,$3,$4,'reminder',$5,$6,$7)`,
         [
           company.id,
           record.id,
@@ -117,7 +163,9 @@ https://rubika.ir/akhgar_industrial_group
     await logAudit({
       adminId: admin.id,
       adminPhone: admin.phone,
-      action: result.success ? "sms.reminder.sent" : "sms.reminder.failed",
+      action: result.success
+        ? "sms.reminder.sent"
+        : "sms.reminder.failed",
       entityType: "test_record",
       entityId: record.id,
       metadata: {
@@ -138,18 +186,32 @@ https://rubika.ir/akhgar_industrial_group
       { status: result.success ? 200 : 502 },
     );
   } catch (error: any) {
-    if (error instanceof ValidationError)
-      return NextResponse.json({ error: error.message }, { status: 400 });
+    if (error instanceof ValidationError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: 400 },
+      );
+    }
+
     if (error.message === "UNAUTHORIZED") {
       return NextResponse.json(
         { error: "احراز هویت نشده‌اید" },
         { status: 401 },
       );
     }
+
     if (error instanceof ForbiddenError) {
-      return NextResponse.json({ error: error.message }, { status: 403 });
+      return NextResponse.json(
+        { error: error.message },
+        { status: 403 },
+      );
     }
+
     console.error("Failed to send SMS reminder", error);
-    return NextResponse.json({ error: "خطای سرور" }, { status: 500 });
+
+    return NextResponse.json(
+      { error: "خطای سرور" },
+      { status: 500 },
+    );
   }
 }
