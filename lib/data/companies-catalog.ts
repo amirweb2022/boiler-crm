@@ -55,6 +55,8 @@ export const COMPANIES_CATALOG: CompanyCatalogEntry[] = [
   { code: "AS38", name: "کشتارگاه به پرور" },
   { code: "AS39", name: "کشتارگاه صنعتی قزوین" },
   { code: "AS40", name: "سالن بدمینتون" },
+  { code: "AS41", name: "دخانیات گیلان" },
+  { code: "AS42", name: "نساجی و تکمیل شمیده" }
 ];
 
 export function findCatalogEntry(code: string): CompanyCatalogEntry | undefined {
