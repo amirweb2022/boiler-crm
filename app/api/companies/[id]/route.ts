@@ -1,14 +1,29 @@
+
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole, ForbiddenError } from "../../../../lib/auth";
-import { updateCompany, deleteCompany } from "../../../../lib/db/companies.repository";
-import { updateCompanySchema, uuidSchema, parseOrThrow, ValidationError } from "../../../../lib/validation";
+import {
+  updateCompany,
+  deleteCompany,
+} from "../../../../lib/db/companies.repository";
+import {
+  updateCompanySchema,
+  uuidSchema,
+  parseOrThrow,
+  ValidationError,
+} from "../../../../lib/validation";
 import { logAudit } from "../../../../lib/audit";
 import { getClientIp } from "../../../../lib/rate-limit";
 
-export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
+type RouteContext = {
+  params: Promise<{ id: string }>;
+};
+
+export async function PUT(req: NextRequest, { params }: RouteContext) {
   try {
+    const { id: paramId } = await params;
+
     const admin = await requireRole("admin");
-    const id = parseOrThrow(uuidSchema, params.id);
+    const id = parseOrThrow(uuidSchema, paramId);
     const body = parseOrThrow(updateCompanySchema, await req.json());
 
     const company = await updateCompany(id, body);
@@ -29,10 +44,12 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
   }
 }
 
-export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(req: NextRequest, { params }: RouteContext) {
   try {
+    const { id: paramId } = await params;
+
     const admin = await requireRole("admin");
-    const id = parseOrThrow(uuidSchema, params.id);
+    const id = parseOrThrow(uuidSchema, paramId);
 
     await deleteCompany(id);
 
@@ -53,14 +70,30 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
 
 function handleError(err: any) {
   if (err.message === "UNAUTHORIZED") {
-    return NextResponse.json({ error: "احراز هویت نشده‌اید" }, { status: 401 });
+    return NextResponse.json(
+      { error: "احراز هویت نشده‌اید" },
+      { status: 401 }
+    );
   }
+
   if (err instanceof ForbiddenError) {
-    return NextResponse.json({ error: err.message }, { status: 403 });
+    return NextResponse.json(
+      { error: err.message },
+      { status: 403 }
+    );
   }
+
   if (err instanceof ValidationError) {
-    return NextResponse.json({ error: err.message }, { status: 400 });
+    return NextResponse.json(
+      { error: err.message },
+      { status: 400 }
+    );
   }
+
   console.error(err);
-  return NextResponse.json({ error: "خطای سرور" }, { status: 500 });
+
+  return NextResponse.json(
+    { error: "خطای سرور" },
+    { status: 500 }
+  );
 }
