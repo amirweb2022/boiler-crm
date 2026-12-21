@@ -56,7 +56,12 @@ export const COMPANIES_CATALOG: CompanyCatalogEntry[] = [
   { code: "AS39", name: "کشتارگاه صنعتی قزوین" },
   { code: "AS40", name: "سالن بدمینتون" },
   { code: "AS41", name: "دخانیات گیلان" },
-  { code: "AS42", name: "نساجی و تکمیل شمیده" }
+  { code: "AS42", name: "نساجی و تکمیل شمیده" },
+  { code: "AS43", name: "نخ پاسارگاد" },
+  { code: "AS44", name: "صنایع بافت ایران" },
+  { code: "AS45", name: "محترم کیان الماس الموت" },
+  { code: "AS46", name: "صنایع مدیا کیمیا" },
+  { code: "AS47", name: "نفیس نخ" },
 ];
 
 export function findCatalogEntry(code: string): CompanyCatalogEntry | undefined {
